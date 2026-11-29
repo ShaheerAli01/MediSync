@@ -1,17 +1,18 @@
-//import { MS_Post } from './server.js';
-//import { MS_Get } from './server.js';
 async function getUser(){
   try {
     const response = await fetch("http://localhost:3000/users");
-    if (!response.ok) return getJSON(USER_KEY, []);
+    if (!response.ok) 
+      return getJSON(USER_KEY, []);
     const data = await response.json();
-    return Array.isArray(data) ? data : getJSON(USER_KEY, []);
+    if (Array.isArray(data))
+      return data;
+    else 
+      return getJSON(USER_KEY, []);
   } catch {
     return getJSON(USER_KEY, []);
   }
 }
 
-//incomplet needs another async function
 async function createUser(user) {
   const response = await fetch("http://localhost:3000/users", {
     method: "POST",
@@ -60,7 +61,8 @@ const vendors = {
 
 function getJSON(key, fallback) {
   try {
-    const value = localStorage.getItem(key);
+    //const value = localStorage.getItem(key);
+    const value = getUser();
     return value ? JSON.parse(value) : fallback;
   } catch {
     return fallback;
@@ -68,7 +70,7 @@ function getJSON(key, fallback) {
 }
 
 function saveJSON(key, value) {
-  localStorage.setItem(key, JSON.stringify(value));
+  //localStorage.setItem(key, JSON.stringify(value));
 }
 
 function userKey(type) {
@@ -161,8 +163,8 @@ function exampleMedications() {
 }
 
 function loadUserData() {
-  const savedMeds = getJSON(userKey("medications"), null);
-  const savedAllergies = getJSON(userKey("allergies"), []);
+  const savedMeds = getUser.params.medications;
+  const savedAllergies = getUser.params.allergies;
 
   medications = Array.isArray(savedMeds) ? savedMeds : exampleMedications();
   allergies = Array.isArray(savedAllergies) ? savedAllergies : [];

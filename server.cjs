@@ -38,7 +38,7 @@ let nextId = 2;
 function MS_Post() {
     app.post("/users",(req, res)=>{
         const {email, password, firstName, lastName} = req.body;
-
+        console.log("posting")
         if(!email || !password || !firstName || !lastName){
             return res.status(400).json({error: `Not all of the required fields have been filled out.`});
         }
