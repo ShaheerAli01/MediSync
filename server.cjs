@@ -30,14 +30,27 @@ function MS_Listen() {
 
 //MS_Listen();
 
-let userDatabase = [{id: 1, email: "jeff.paterson23@gmail.com", password: "20L67KG112", firstName: "Jeff", lastName: "Paterson"}];
+let userDatabase = [{id: 1, email: "jeff.paterson23@gmail.com", password: "20L67KG112", firstName: "Jeff", lastName: "Paterson",
+    allergies: [["peanuts"],["soy"],["milk"]], medications: [["Atorvastatin"],["Metformin"]]
+}];
 let nextId = 2;
 //not permanent database, resets when server restarts
+/*
+Existing accounts not directly implemented into the database
+Full Name: John Doe
+email: john.doe1234@gmail.com
+password: 12345678
+
+Full Name: Kris Kay
+email: kris.kay@gmail.com
+password: November30
+
+*/ 
 
 //user creation
 function MS_Post() {
     app.post("/users",(req, res)=>{
-        const {email, password, firstName, lastName} = req.body;
+        const {email, password, firstName, lastName, allergies, medications} = req.body;
 
         if(!email || !password || !firstName || !lastName){
             return res.status(400).json({error: `Not all of the required fields have been filled out.`});
@@ -48,7 +61,9 @@ function MS_Post() {
             email,
             password,
             firstName,
-            lastName
+            lastName,
+            allergies: allergies || [],
+            medications: medications || []
         };
 
         //console.log(MSuser.email)
