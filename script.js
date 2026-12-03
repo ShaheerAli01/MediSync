@@ -1,26 +1,25 @@
-async function getUser(){
+async function getUser() {
   try {
-    const response = await fetch("http://localhost:3000/users");
-    if (!response.ok) 
-      return getJSON(USER_KEY, []);
+    const response = await fetch(`${API_BASE_URL}/users`);
+    if (!response.ok) return [];
     const data = await response.json();
-    if (Array.isArray(data))
-      return data;
-    else 
-      return getJSON(USER_KEY, []);
+    return Array.isArray(data) ? data : [];
   } catch {
-    return getJSON(USER_KEY, []);
+    return [];
   }
 }
 
 async function createUser(user) {
-  const response = await fetch("http://localhost:3000/users", {
+  const response = await fetch(`${API_BASE_URL}/users`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json"
     },
     body: JSON.stringify(user)
   });
+  if (!response.ok) {
+    throw new Error(`Create user failed with status ${response.status}`);
+  }
   return await response.json();
 }
 
@@ -163,18 +162,15 @@ function exampleMedications() {
 }
 
 function loadUserData() {
-  const savedMeds = getUser.params.medications;
-  const savedAllergies = getUser.params.allergies;
-
-  medications = Array.isArray(savedMeds) ? savedMeds : exampleMedications();
-  allergies = Array.isArray(savedAllergies) ? savedAllergies : [];
-  doseHistory = getJSON(userKey("history"), {});
-  settings = getJSON(userKey("settings"), {
+  medications = Array.isArray(currentUser?.medications) && currentUser.medications.length
+    ? currentUser.medications
+    : exampleMedications();
+  allergies = Array.isArray(currentUser?.allergies) ? currentUser.allergies : [];
+  doseHistory = {};
+  settings = {
     doseNotifications: true,
     stockNotifications: true
-  });
-
-  saveData();
+  };
 }
 
 function saveData() {
@@ -290,6 +286,7 @@ function login(user) {
   $("#authForm").reset();
   renderAll();
   navigate("dashboard");
+  setupEvents();
   startNotificationChecks();
 }
 
@@ -777,6 +774,7 @@ function closeMedicationModal() {
   $("#medicationModal").classList.add("hidden");
 }
 
+//AJP Moddify to save meds to the backend as well.
 function saveMedication(event) {
   event.preventDefault();
 
@@ -838,6 +836,7 @@ function saveMedication(event) {
   );
 }
 
+//AJP Moddify to remove meds from the backend as well.
 function deleteMedication(id) {
   const medication = medications.find(item => item.id === id);
   if (!medication) return;
