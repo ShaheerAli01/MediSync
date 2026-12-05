@@ -1,12 +1,26 @@
 const express = require("express");
+const { DatabaseSync } = require("node:sqlite")
 
 
-const cors = require("cors");
+//const cors = require("cors");
 const app = express();
+//const userdb = new DatabaseSync('./users.db');
 
 const port = 3000;
 
-app.use(cors());
+app.use((req, res, next) => {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+
+  if (req.method === "OPTIONS") {
+    return res.sendStatus(204);
+  }
+
+  next();
+});
+
+//app.use(cors());
 app.use(express.json());
 /*
 app.get(`/`, (req, res) => {
@@ -50,9 +64,9 @@ password: November30
 //user creation
 function MS_Post() {
     app.post("/users",(req, res)=>{
-        const {email, password, firstName, lastName, allergies, medications} = req.body;
+        const {email, password, name, allergies, medications} = req.body;
 
-        if(!email || !password || !firstName || !lastName){
+        if(!email || !password || !name){
             return res.status(400).json({error: `Not all of the required fields have been filled out.`});
         }
 
@@ -60,8 +74,7 @@ function MS_Post() {
             id: nextId,
             email,
             password,
-            firstName,
-            lastName,
+            name,
             allergies: allergies || [],
             medications: medications || []
         };
@@ -94,19 +107,18 @@ function MS_Delete(req) {
 
 //view user 
 function MS_Get(req) {
-    app.get("/users", (req, res)=>{
-        return res.status(200).json(userDatabase)
-    })
+    app.get("/users", (req, res) => {
+    console.log("GET /users hit");
+    return res.status(200).json(userDatabase);
+    });
 
-    app.get(`/users/:id`, (req,res)=>{
-        const userId = parseInt(req.params.id);
-        const userIndex = userDatabase.findIndex(user => user.id === userId);
-        const user = userDatabase.find(user=>user.id === userId)
-        if(userIndex === -1){
-            return res.status(404).json({error:`User ${userId} not found in database.`});
+    app.get("/users/:id", (req, res) => {
+        const userId = parseInt(req.params.id, 10);
+        const user = userDatabase.find(item => item.id === userId);
+        if (!user) {
+        return res.status(404).json({ error: `User ${userId} not found in database.` });
         }
         return res.status(200).json(user);
-        //return res.status(200).json(userDatabase);
     });
 }
 

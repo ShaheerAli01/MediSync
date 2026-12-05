@@ -1,26 +1,27 @@
-async function getUser(){
+const API_BASE_URL = "http://localhost:3000";
+
+async function getUser() {
   try {
-    const response = await fetch("http://localhost:3000/users");
-    if (!response.ok) 
-      return getJSON(USER_KEY, []);
+    const response = await fetch(`${API_BASE_URL}/users`);
+    if (!response.ok) return [];
     const data = await response.json();
-    if (Array.isArray(data))
-      return data;
-    else 
-      return getJSON(USER_KEY, []);
+    return Array.isArray(data) ? data : [];
   } catch {
-    return getJSON(USER_KEY, []);
+    return [];
   }
 }
 
 async function createUser(user) {
-  const response = await fetch("http://localhost:3000/users", {
+  const response = await fetch(`${API_BASE_URL}/users`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json"
     },
     body: JSON.stringify(user)
   });
+  if (!response.ok) {
+    throw new Error(`Create user failed with status ${response.status}`);
+  }
   return await response.json();
 }
 
@@ -163,18 +164,15 @@ function exampleMedications() {
 }
 
 function loadUserData() {
-  const savedMeds = getUser.params.medications;
-  const savedAllergies = getUser.params.allergies;
-
-  medications = Array.isArray(savedMeds) ? savedMeds : exampleMedications();
-  allergies = Array.isArray(savedAllergies) ? savedAllergies : [];
-  doseHistory = getJSON(userKey("history"), {});
-  settings = getJSON(userKey("settings"), {
+  medications = Array.isArray(currentUser?.medications) && currentUser.medications.length
+    ? currentUser.medications
+    : exampleMedications();
+  allergies = Array.isArray(currentUser?.allergies) ? currentUser.allergies : [];
+  doseHistory = {};
+  settings = {
     doseNotifications: true,
     stockNotifications: true
-  });
-
-  saveData();
+  };
 }
 
 function saveData() {
@@ -218,8 +216,9 @@ async function setupAuth() {
 
     const email = $("#authEmail").value.trim().toLowerCase();
     const password = $("#authPassword").value;
+    let user = "";
 
-    try {
+    //try {
       const users = await getUser();
       const userList = Array.isArray(users) ? users : [];
 
@@ -229,7 +228,7 @@ async function setupAuth() {
           return;
         }
 
-        const user = {
+        user = {
           id: makeId(),
           name: $("#authName").value.trim(),
           email,
@@ -241,11 +240,12 @@ async function setupAuth() {
           return;
         }
 
-        try {
+        //try {
           await createUser(user);
-        } catch {
-          notify("Saved locally; server on port 3000 is unreachable.");
-        }
+        //} catch {
+        //  console.log("Saved locally; server on port 3000 is unreachable.");
+        //  notify("Account not created, website is accessible in non-saving demo mode.")
+        //}
 
         userList.push(user);
         saveJSON(USER_KEY, userList);
@@ -253,7 +253,7 @@ async function setupAuth() {
         return;
       }
 
-      const user = userList.find(item =>
+      user = userList.find(item =>
         item.email === email && item.password === password
       );
 
@@ -263,12 +263,12 @@ async function setupAuth() {
       }
 
       login(user);
-    } catch (error) {
-      console.error(error);
-      notify("Something went wrong while signing in.");
-    }
+    //} catch (error) {
+    //  console.error(error);
+    //  notify("Something went wrong while signing in.");
+    //}
 
-    const user = users.find(item =>
+    user = users.find(item =>
       item.email === email && item.password === password
     );
 
@@ -290,6 +290,7 @@ function login(user) {
   $("#authForm").reset();
   renderAll();
   navigate("dashboard");
+  setupEvents();
   startNotificationChecks();
 }
 
@@ -777,6 +778,7 @@ function closeMedicationModal() {
   $("#medicationModal").classList.add("hidden");
 }
 
+//AJP Moddify to save meds to the backend as well.
 function saveMedication(event) {
   event.preventDefault();
 
@@ -838,6 +840,7 @@ function saveMedication(event) {
   );
 }
 
+//AJP Moddify to remove meds from the backend as well.
 function deleteMedication(id) {
   const medication = medications.find(item => item.id === id);
   if (!medication) return;
