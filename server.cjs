@@ -2,13 +2,15 @@ const express = require("express");
 const { DatabaseSync } = require("node:sqlite")
 
 
-//const cors = require("cors");
+const cors = require("cors");
+
 const app = express();
 //const userdb = new DatabaseSync('./users.db');
 
-const port = 5500;
+const port = 3000;
+const API_BASE_URL = "http://localhost:3000";
 
-//app.use(cors());
+app.use(cors());
 app.use(express.json());
 /*
 app.get(`/`, (req, res) => {
@@ -32,7 +34,7 @@ function MS_Listen() {
 
 //MS_Listen();
 
-let userDatabase = [{id: 1, email: "jeff.paterson23@gmail.com", password: "20L67KG112", firstName: "Jeff", lastName: "Paterson",
+let userDatabase = [{id: 1, email: "jeff.paterson23@gmail.com", password: "20L67KG112", fullName: "Jeff Paterson",
     allergies: [["peanuts"],["soy"],["milk"]], medications: [["Atorvastatin"],["Metformin"]]
 }];
 let nextId = 2;
@@ -52,9 +54,9 @@ password: November30
 //user creation
 function MS_Post() {
     app.post("/users",(req, res)=>{
-        const {email, password, name, firstName, lastName, allergies, medications} = req.body;
+        const {email, password, name, fullName, allergies, medications} = req.body;
 
-        if(!email || !password || !firstName || !lastName){
+        if(!email || !password || !fullName){
             return res.status(400).json({error: `Not all of the required fields have been filled out.`});
         }
 
@@ -62,8 +64,8 @@ function MS_Post() {
             id: nextId,
             email,
             password,
-            firstName,
-            lastName,
+            name: fullName,
+            fullName,
             allergies: allergies || [],
             medications: medications || []
         };

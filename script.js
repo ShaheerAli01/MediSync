@@ -1,13 +1,35 @@
 async function getUser() {
+  const localUsers = getJSON(USER_KEY, []);
   try {
     const response = await fetch(`${API_BASE_URL}/users`);
-    if (!response.ok) return [];
+    if (!response.ok){
+      return localUsers;
+    }
+
+    /*
     const data = await response.json();
     return Array.isArray(data) ? data : [];
   } catch {
     return [];
+  }*/
+  const serverUsers = await response.json();
+  const users = Array.isArray(serverUsers)? serverUsers : [];
+
+  for (const localUser of localUsers){
+    const alreadyExists = users.some(user =>
+      user.email===localUser.email
+    );
+
+    if(!alreadyExists){
+      users.push(localUser);
+    }
   }
+  return users;
+ }catch{
+  return localUsers;
+ }
 }
+
 
 async function createUser(user) {
   const response = await fetch(`${API_BASE_URL}/users`, {
@@ -29,6 +51,7 @@ const $$ = selector => [...document.querySelectorAll(selector)];
 const STORAGE_PREFIX = "medisync_demo_v1";
 const USER_KEY = `${STORAGE_PREFIX}_users`;
 const SESSION_KEY = `${STORAGE_PREFIX}_session`;
+const API_BASE_URL = "http://localhost:3000";
 
 let currentUser = null;
 let medications = [];
@@ -60,8 +83,8 @@ const vendors = {
 
 function getJSON(key, fallback) {
   try {
-    //const value = localStorage.getItem(key);
-    const value = getUser();
+    const value = localStorage.getItem(key);
+    //const value = getUser();
     return value ? JSON.parse(value) : fallback;
   } catch {
     return fallback;
@@ -69,7 +92,7 @@ function getJSON(key, fallback) {
 }
 
 function saveJSON(key, value) {
-  //localStorage.setItem(key, JSON.stringify(value));
+  localStorage.setItem(key, JSON.stringify(value));
 }
 
 function userKey(type) {
@@ -162,7 +185,7 @@ function exampleMedications() {
 }
 
 function loadUserData() {
-  medications = Array.isArray(currentUser?.medications) && currentUser.medications.length
+  /*medications = Array.isArray(currentUser?.medications) && currentUser.medications.length
     ? currentUser.medications
     : exampleMedications();
   allergies = Array.isArray(currentUser?.allergies) ? currentUser.allergies : [];
@@ -170,7 +193,37 @@ function loadUserData() {
   settings = {
     doseNotifications: true,
     stockNotifications: true
-  };
+  };*/
+  const savedMeds = getJSON(userKey("medications"),null);
+  const serverMeds = currentUser?.medications;
+
+  const isValidMedicationList = list =>
+    Array.isArray(list) && list.every(item =>
+      item &&
+      typeof item === "object" &&
+      typeof item.time === "string"
+    );
+  if(isValidMedicationList(savedMeds)){
+    medications = savedMeds;
+  }else if (isValidMedicationList(serverMes)){
+    medications = serverMeds;
+  }else{
+    medications = exampleMedications();
+  }
+
+  const savedAllergies = getJSON(userKey("allergies"),null);
+  allergies = Array.isArray(savedAllergies)
+    ? savedAllergies : Array.isArray(currentUser?.allergies)
+      ? currentUser.allergies
+      : [];
+
+  doseHistory = getJSON(userKey("history"), {});
+  settings = getJSON(userKey("settings"), {
+    doseNotifications: true,
+    stockNotifications: true
+  });
+
+  saveData();
 }
 
 function saveData() {
@@ -225,12 +278,21 @@ async function setupAuth() {
           return;
         }
 
+        /*
         const user = {
           id: makeId(),
           name: $("#authName").value.trim(),
           email,
           password
-        };
+        };*/
+        const displayName = $("#authName").value.trim();
+        const user = {
+          id: makeId(),
+          name: displayName,
+          fullName: displayName,
+          email,
+          password
+        }
 
         if (!user.name) {
           notify("Please enter your name.");
@@ -257,13 +319,13 @@ async function setupAuth() {
         notify("Invalid email or password. Create a demo account first.");
         return;
       }
-
+    
       login(user);
     } catch (error) {
       console.error(error);
       notify("Something went wrong while signing in.");
     }
-
+    /*
     const user = users.find(item =>
       item.email === email && item.password === password
     );
@@ -273,12 +335,24 @@ async function setupAuth() {
       return;
     }
 
-    login(user);
+    login(user);*/
   });
 }
 
 function login(user) {
-  currentUser = user;
+  //currentUser = user;
+
+  const displayName = 
+    user.name ||
+    user.fullName ||
+    `${user.firstName|| ""} ${user.lastName|| ""}`.trim()||
+    "User";
+
+    currentUser = {
+      ...user,
+      name:displayName
+    };
+
   sessionStorage.setItem(SESSION_KEY, user.id);
   loadUserData();
   $("#authScreen").classList.add("hidden");
@@ -1236,7 +1310,7 @@ function initialize() {
 
   const sessionId = sessionStorage.getItem(SESSION_KEY);
   const users = getJSON(USER_KEY, []);
-  const user = users.find(item => item.id === sessionId);
+  const user = users.find(item => String(item.id) === String(sessionId));
 
   if (user) {
     login(user);
