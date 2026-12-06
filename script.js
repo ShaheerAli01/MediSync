@@ -1,15 +1,35 @@
-const API_BASE_URL = "http://localhost:3000";
-
 async function getUser() {
+  const localUsers = getJSON(USER_KEY, []);
   try {
     const response = await fetch(`${API_BASE_URL}/users`);
-    if (!response.ok) return [];
+    if (!response.ok){
+      return localUsers;
+    }
+
+    /*
     const data = await response.json();
     return Array.isArray(data) ? data : [];
   } catch {
     return [];
+  }*/
+  const serverUsers = await response.json();
+  const users = Array.isArray(serverUsers)? serverUsers : [];
+
+  for (const localUser of localUsers){
+    const alreadyExists = users.some(user =>
+      user.email===localUser.email
+    );
+
+    if(!alreadyExists){
+      users.push(localUser);
+    }
   }
+  return users;
+ }catch{
+  return localUsers;
+ }
 }
+
 
 async function createUser(user) {
   const response = await fetch(`${API_BASE_URL}/users`, {
@@ -31,6 +51,7 @@ const $$ = selector => [...document.querySelectorAll(selector)];
 const STORAGE_PREFIX = "medisync_demo_v1";
 const USER_KEY = `${STORAGE_PREFIX}_users`;
 const SESSION_KEY = `${STORAGE_PREFIX}_session`;
+const API_BASE_URL = "http://localhost:3000";
 
 let currentUser = null;
 let medications = [];
@@ -62,8 +83,8 @@ const vendors = {
 
 function getJSON(key, fallback) {
   try {
-    //const value = localStorage.getItem(key);
-    const value = getUser();
+    const value = localStorage.getItem(key);
+    //const value = getUser();
     return value ? JSON.parse(value) : fallback;
   } catch {
     return fallback;
@@ -71,7 +92,7 @@ function getJSON(key, fallback) {
 }
 
 function saveJSON(key, value) {
-  //localStorage.setItem(key, JSON.stringify(value));
+  localStorage.setItem(key, JSON.stringify(value));
 }
 
 function userKey(type) {
@@ -164,7 +185,7 @@ function exampleMedications() {
 }
 
 function loadUserData() {
-  medications = Array.isArray(currentUser?.medications) && currentUser.medications.length
+  /*medications = Array.isArray(currentUser?.medications) && currentUser.medications.length
     ? currentUser.medications
     : exampleMedications();
   allergies = Array.isArray(currentUser?.allergies) ? currentUser.allergies : [];
@@ -172,7 +193,37 @@ function loadUserData() {
   settings = {
     doseNotifications: true,
     stockNotifications: true
-  };
+  };*/
+  const savedMeds = getJSON(userKey("medications"),null);
+  const serverMeds = currentUser?.medications;
+
+  const isValidMedicationList = list =>
+    Array.isArray(list) && list.every(item =>
+      item &&
+      typeof item === "object" &&
+      typeof item.time === "string"
+    );
+  if(isValidMedicationList(savedMeds)){
+    medications = savedMeds;
+  }else if (isValidMedicationList(serverMeds)){
+    medications = serverMeds;
+  }else{
+    medications = exampleMedications();
+  }
+
+  const savedAllergies = getJSON(userKey("allergies"),null);
+  allergies = Array.isArray(savedAllergies)
+    ? savedAllergies : Array.isArray(currentUser?.allergies)
+      ? currentUser.allergies
+      : [];
+
+  doseHistory = getJSON(userKey("history"), {});
+  settings = getJSON(userKey("settings"), {
+    doseNotifications: true,
+    stockNotifications: true
+  });
+
+  saveData();
 }
 
 function saveData() {
@@ -216,9 +267,8 @@ async function setupAuth() {
 
     const email = $("#authEmail").value.trim().toLowerCase();
     const password = $("#authPassword").value;
-    let user = "";
 
-    //try {
+    try {
       const users = await getUser();
       const userList = Array.isArray(users) ? users : [];
 
@@ -228,24 +278,32 @@ async function setupAuth() {
           return;
         }
 
-        user = {
+        /*
+        const user = {
           id: makeId(),
           name: $("#authName").value.trim(),
           email,
           password
-        };
+        };*/
+        const displayName = $("#authName").value.trim();
+        const user = {
+          id: makeId(),
+          name: displayName,
+          fullName: displayName,
+          email,
+          password
+        }
 
         if (!user.name) {
           notify("Please enter your name.");
           return;
         }
 
-        //try {
+        try {
           await createUser(user);
-        //} catch {
-        //  console.log("Saved locally; server on port 3000 is unreachable.");
-        //  notify("Account not created, website is accessible in non-saving demo mode.")
-        //}
+        } catch {
+          notify("Saved locally; server on port 3000 is unreachable.");
+        }
 
         userList.push(user);
         saveJSON(USER_KEY, userList);
@@ -253,7 +311,7 @@ async function setupAuth() {
         return;
       }
 
-      user = userList.find(item =>
+      const user = userList.find(item =>
         item.email === email && item.password === password
       );
 
@@ -261,14 +319,14 @@ async function setupAuth() {
         notify("Invalid email or password. Create a demo account first.");
         return;
       }
-
+    
       login(user);
-    //} catch (error) {
-    //  console.error(error);
-    //  notify("Something went wrong while signing in.");
-    //}
-
-    user = users.find(item =>
+    } catch (error) {
+      console.error(error);
+      notify("Something went wrong while signing in.");
+    }
+    /*
+    const user = users.find(item =>
       item.email === email && item.password === password
     );
 
@@ -277,12 +335,24 @@ async function setupAuth() {
       return;
     }
 
-    login(user);
+    login(user);*/
   });
 }
 
 function login(user) {
-  currentUser = user;
+  //currentUser = user;
+
+  const displayName = 
+    user.name ||
+    user.fullName ||
+    `${user.firstName|| ""} ${user.lastName|| ""}`.trim()||
+    "User";
+
+    currentUser = {
+      ...user,
+      name:displayName
+    };
+
   sessionStorage.setItem(SESSION_KEY, user.id);
   loadUserData();
   $("#authScreen").classList.add("hidden");
@@ -778,7 +848,6 @@ function closeMedicationModal() {
   $("#medicationModal").classList.add("hidden");
 }
 
-//AJP Moddify to save meds to the backend as well.
 function saveMedication(event) {
   event.preventDefault();
 
@@ -840,7 +909,6 @@ function saveMedication(event) {
   );
 }
 
-//AJP Moddify to remove meds from the backend as well.
 function deleteMedication(id) {
   const medication = medications.find(item => item.id === id);
   if (!medication) return;
@@ -982,7 +1050,7 @@ function takeDose(key) {
   }
 
   doseHistory[key] = true;
-  medication.quantity = Math.max(0, medication.quantity - 1);
+  medication.quantity = Math.max(0, medication.quantity - parseInt(medication.dosage));
 
   saveData();
   renderAll();
@@ -1240,7 +1308,7 @@ function initialize() {
 
   const sessionId = sessionStorage.getItem(SESSION_KEY);
   const users = getJSON(USER_KEY, []);
-  const user = users.find(item => item.id === sessionId);
+  const user = users.find(item => String(item.id) === String(sessionId));
 
   if (user) {
     login(user);
